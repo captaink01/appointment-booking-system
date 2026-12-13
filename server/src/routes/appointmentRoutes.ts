@@ -95,4 +95,32 @@ router.get('/mine', requireAuth, asyncWrapper(async (req: Request, res: Response
   res.json(appointments);
 }));
 
+router.patch('/:id/cancel', requireAuth, asyncWrapper(async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Invalid appointment id' });
+  }
+
+  const appointment = await prisma.appointment.findUnique({ where: { id } });
+  if (!appointment) {
+    return res.status(404).json({ error: 'Appointment not found' });
+  }
+  if (appointment.userId !== req.user!.id) {
+    return res.status(403).json({ error: 'You can only cancel your own appointments' });
+  }
+  if (appointment.status === 'CANCELLED' || appointment.status === 'COMPLETED') {
+    return res.status(400).json({ error: `Cannot cancel a ${appointment.status.toLowerCase()} appointment` });
+  }
+  if (appointment.startTime.getTime() <= Date.now()) {
+    return res.status(400).json({ error: 'Cannot cancel a past appointment' });
+  }
+
+  const updated = await prisma.appointment.update({
+    where: { id },
+    data: { status: 'CANCELLED' },
+    include: { service: { select: { id: true, name: true, duration: true } } },
+  });
+  res.json(updated);
+}));
+
 export default router;

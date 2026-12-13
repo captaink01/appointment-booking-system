@@ -74,6 +74,14 @@ export const api = {
 
   myAppointments: (token: string) =>
     request<Appointment[]>('/api/appointments/mine', {}, token),
+ 
+ 
+  cancelAppointment: (id: number, token: string) =>
+  request<Appointment>(
+    `/api/appointments/${id}/cancel`,
+    { method: 'PATCH' },
+    token,
+  ),
 
   ownerAppointments: (token: string) =>
     request<Appointment[]>('/api/owner/appointments', {}, token),

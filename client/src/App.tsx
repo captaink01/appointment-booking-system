@@ -4,6 +4,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Book from './pages/Book';
 import ProtectedRoute from './components/ProtectedRoute';
+import MyAppointments from './pages/MyAppointments';
 
 export default function App() {
   return (
@@ -19,6 +20,14 @@ export default function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+  path="/my-appointments"
+  element={
+    <ProtectedRoute>
+      <MyAppointments />
+    </ProtectedRoute>
+  }
+/>
       <Route
         path="*"
         element={
