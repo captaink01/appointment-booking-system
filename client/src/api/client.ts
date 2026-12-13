@@ -105,6 +105,20 @@ export const api = {
       { method: 'PUT', body: JSON.stringify({ blocks }) },
       token,
     ),
+
+    updateService: (
+  id: number,
+  data: { name?: string; description?: string | null; duration?: number; price?: number },
+  token: string,
+) =>
+  request<Service>(
+    `/api/owner/services/${id}`,
+    { method: 'PUT', body: JSON.stringify(data) },
+    token,
+  ),
+
+deleteService: (id: number, token: string) =>
+  request<void>(`/api/owner/services/${id}`, { method: 'DELETE' }, token),
 };
 
 export type { User };
