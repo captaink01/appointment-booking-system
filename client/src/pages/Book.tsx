@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import Header from '../components/Header';
 import type { Service, Appointment } from '../types';
 
-// Utility: build "YYYY-MM-DD" from a Date using LOCAL time (not toISOString,
-// which uses UTC and can be off by a day depending on the user's timezone).
 function toYMD(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -13,14 +12,55 @@ function toYMD(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-// Utility: render an ISO slot string as "HH:MM" UTC (matches what the
-// backend generates; see the "timezone" note at the end).
 function formatSlot(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
     timeZone: 'UTC',
   });
+}
+
+function Stepper({ current }: { current: number }) {
+  const steps = ['Service', 'Date', 'Time'];
+  return (
+    <div className="flex items-center gap-2 mb-10">
+      {steps.map((label, i) => {
+        const done = i < current;
+        const active = i === current;
+        return (
+          <div key={label} className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0 transition-all ${
+                  done
+                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30'
+                    : active
+                    ? 'border-2 border-slate-900 text-slate-900'
+                    : 'border-2 border-slate-200 text-slate-400'
+                }`}
+              >
+                {done ? '✓' : i + 1}
+              </div>
+              <span
+                className={`text-sm font-medium truncate ${
+                  active ? 'text-slate-900' : done ? 'text-indigo-600' : 'text-slate-400'
+                }`}
+              >
+                {label}
+              </span>
+            </div>
+            {i < steps.length - 1 && (
+              <div
+                className={`flex-1 h-0.5 rounded transition-colors ${
+                  done ? 'bg-indigo-600' : 'bg-slate-200'
+                }`}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function Book() {
@@ -29,20 +69,17 @@ export default function Book() {
 
   const [services, setServices] = useState<Service[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
-
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedDate, setSelectedDate] = useState('');
   const [slots, setSlots] = useState<string[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
-
   const [booking, setBooking] = useState(false);
   const [confirmed, setConfirmed] = useState<Appointment | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Build the next 14 days once, on mount
   const [days] = useState(() => {
-    const out: { value: string; weekday: string; label: string }[] = [];
+    const out: { value: string; weekday: string; dayNum: string; month: string }[] = [];
     const today = new Date();
     for (let i = 0; i < 14; i++) {
       const d = new Date(today);
@@ -50,24 +87,23 @@ export default function Book() {
       out.push({
         value: toYMD(d),
         weekday: d.toLocaleDateString(undefined, { weekday: 'short' }),
-        label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        dayNum: String(d.getDate()),
+        month: d.toLocaleDateString(undefined, { month: 'short' }),
       });
     }
     return out;
   });
 
-  // 1. Load services once
   useEffect(() => {
     api
       .listServices()
       .then(setServices)
       .catch((err) =>
-        setError(err instanceof ApiError ? err.message : 'Failed to load services'),
+        setError(err instanceof ApiError ? err.message : 'Failed to load services')
       )
       .finally(() => setLoadingServices(false));
   }, []);
 
-  // 2. Load slots whenever service or date changes
   useEffect(() => {
     if (!selectedService || !selectedDate) {
       setSlots([]);
@@ -81,12 +117,19 @@ export default function Book() {
       .listAvailability(selectedService.id, selectedDate)
       .then((res) => setSlots(res.slots))
       .catch((err) =>
-        setError(err instanceof ApiError ? err.message : 'Failed to load slots'),
+        setError(err instanceof ApiError ? err.message : 'Failed to load slots')
       )
       .finally(() => setLoadingSlots(false));
   }, [selectedService, selectedDate]);
 
-  // 3. Confirm booking
+  function resetAll() {
+    setSelectedService(null);
+    setSelectedDate('');
+    setSelectedSlot(null);
+    setSlots([]);
+    setError(null);
+  }
+
   async function handleBook() {
     if (!selectedService || !selectedSlot || !token) return;
     setBooking(true);
@@ -101,61 +144,85 @@ export default function Book() {
     }
   }
 
+  const step = !selectedService ? 0 : !selectedDate ? 1 : !selectedSlot ? 2 : 3;
+
   // ---------- Success screen ----------
   if (confirmed) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="w-full max-w-md bg-white rounded-lg border border-gray-200 p-8 shadow-sm text-center">
-          <div className="text-4xl mb-3">✓</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">You're booked!</h1>
-          <p className="text-gray-600 mb-6">
-            {confirmed.service?.name ?? 'Appointment'} on{' '}
-            <strong>{new Date(confirmed.startTime).toLocaleString(undefined, { timeZone: 'UTC' })}</strong>
-          </p>
-          <button
-            onClick={() => navigate('/my-appointments')}
-            className="w-full mb-2 py-2 rounded-md bg-gray-900 text-white font-medium hover:bg-gray-800 transition"
-          >
-            View my appointments
-          </button>
-          <button
-            onClick={() => {
-              setConfirmed(null);
-              setSelectedService(null);
-              setSelectedDate('');
-              setSelectedSlot(null);
-            }}
-            className="w-full py-2 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50 transition"
-          >
-            Book another
-          </button>
+      <div className="min-h-screen bg-slate-50">
+        <Header />
+        <div className="max-w-md mx-auto px-6 py-16 animate-fade-in">
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm">
+            <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-emerald-50 flex items-center justify-center">
+              <span className="text-3xl">✓</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 mb-2">You're booked</h1>
+            <p className="text-slate-600 mb-8 leading-relaxed">
+              {confirmed.service?.name ?? 'Appointment'} on{' '}
+              <strong className="text-slate-900">
+                {new Date(confirmed.startTime).toLocaleString(undefined, {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                  timeZone: 'UTC',
+                })}
+              </strong>
+            </p>
+            <button
+              onClick={() => navigate('/my-appointments')}
+              className="w-full mb-2 py-2.5 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 transition shadow-sm"
+            >
+              View my appointments
+            </button>
+            <button
+              onClick={() => {
+                setConfirmed(null);
+                resetAll();
+              }}
+              className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 transition"
+            >
+              Book another
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
-  // ---------- Booking form ----------
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-5xl mx-auto px-6 py-10">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Book an appointment</h1>
-        <p className="text-gray-600 mb-8">
-          Choose a service, pick a date, then pick a time.
-        </p>
+    <div className="min-h-screen bg-slate-50">
+      <Header />
+      <div className={`max-w-5xl mx-auto px-6 pt-10 ${selectedSlot ? 'pb-40' : 'pb-16'}`}>
+        <div className="mb-8 animate-fade-in">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 mb-2">
+            Book an appointment
+          </h1>
+          <p className="text-slate-600">Three quick steps and you're done.</p>
+        </div>
+
+        <Stepper current={step} />
 
         {error && (
-          <div className="mb-6 px-3 py-2 rounded-md bg-red-50 text-red-700 text-sm">
+          <div className="mb-6 px-4 py-3 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-100 animate-fade-in">
             {error}
           </div>
         )}
 
-        {/* STEP 1: service */}
-        <section className="mb-10">
-          <h2 className="text-lg font-semibold text-gray-900 mb-3">1. Service</h2>
+        {/* STEP 1: Services */}
+        <section className="mb-12 animate-fade-in">
+          <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">
+            Step 1 — Choose a service
+          </h2>
           {loadingServices ? (
-            <p className="text-gray-500">Loading services…</p>
+            <p className="text-slate-500">Loading services…</p>
+          ) : services.length === 0 ? (
+            <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-slate-500">
+              No services available yet.
+            </div>
           ) : (
-            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
               {services.map((s) => {
                 const active = selectedService?.id === s.id;
                 return (
@@ -166,16 +233,32 @@ export default function Book() {
                       setSelectedDate('');
                       setSelectedSlot(null);
                     }}
-                    className={`text-left p-4 rounded-lg border transition ${
+                    className={`group relative text-left p-5 rounded-2xl border transition-all ${
                       active
-                        ? 'border-gray-900 bg-gray-900 text-white'
-                        : 'border-gray-200 bg-white hover:border-gray-400'
+                        ? 'border-indigo-600 bg-white ring-2 ring-indigo-600/10 shadow-lg shadow-indigo-500/10'
+                        : 'border-slate-200 bg-white hover:border-indigo-300 hover:shadow-md'
                     }`}
                   >
-                    <div className="font-semibold">{s.name}</div>
-                    <div className={`text-sm ${active ? 'text-gray-200' : 'text-gray-500'}`}>
-                      {s.duration} min · ${s.price}
+                    <div
+                      className={`w-10 h-10 mb-4 rounded-xl flex items-center justify-center font-bold ${
+                        active
+                          ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white'
+                          : 'bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600'
+                      } transition`}
+                    >
+                      {s.name.charAt(0)}
                     </div>
+                    <div className="font-semibold text-slate-900 mb-1">{s.name}</div>
+                    <div className="flex items-center gap-3 text-sm text-slate-500">
+                      <span>{s.duration} min</span>
+                      <span className="w-1 h-1 rounded-full bg-slate-300" />
+                      <span>${s.price}</span>
+                    </div>
+                    {active && (
+                      <div className="absolute top-4 right-4 w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center font-bold">
+                        ✓
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -183,27 +266,40 @@ export default function Book() {
           )}
         </section>
 
-        {/* STEP 2: date */}
+        {/* STEP 2: Date */}
         {selectedService && (
-          <section className="mb-10">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">2. Date</h2>
-            <div className="flex gap-2 overflow-x-auto pb-2">
+          <section className="mb-12 animate-fade-in">
+            <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">
+              Step 2 — Choose a date
+            </h2>
+            <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
               {days.map((d) => {
                 const active = selectedDate === d.value;
                 return (
                   <button
                     key={d.value}
                     onClick={() => setSelectedDate(d.value)}
-                    className={`flex-shrink-0 w-20 py-3 rounded-lg border text-sm transition ${
+                    className={`flex-shrink-0 w-20 py-3 rounded-xl border text-center transition-all ${
                       active
-                        ? 'border-gray-900 bg-gray-900 text-white'
-                        : 'border-gray-200 bg-white hover:border-gray-400'
+                        ? 'border-slate-900 bg-slate-900 text-white shadow-lg shadow-slate-900/20'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
                     }`}
                   >
-                    <div className={active ? 'text-gray-300' : 'text-gray-500'}>
+                    <div
+                      className={`text-xs uppercase tracking-wider mb-1 ${
+                        active ? 'text-slate-300' : 'text-slate-400'
+                      }`}
+                    >
                       {d.weekday}
                     </div>
-                    <div className="font-semibold">{d.label}</div>
+                    <div className="text-xl font-bold leading-none">{d.dayNum}</div>
+                    <div
+                      className={`text-xs mt-1 ${
+                        active ? 'text-slate-300' : 'text-slate-400'
+                      }`}
+                    >
+                      {d.month}
+                    </div>
                   </button>
                 );
               })}
@@ -211,16 +307,18 @@ export default function Book() {
           </section>
         )}
 
-        {/* STEP 3: slots */}
+        {/* STEP 3: Time */}
         {selectedService && selectedDate && (
-          <section className="mb-10">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">3. Time</h2>
+          <section className="animate-fade-in">
+            <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">
+              Step 3 — Choose a time
+            </h2>
             {loadingSlots ? (
-              <p className="text-gray-500">Loading times…</p>
+              <p className="text-slate-500">Loading times…</p>
             ) : slots.length === 0 ? (
-              <p className="text-gray-500">
+              <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-slate-500">
                 No times available on this day. Try another date.
-              </p>
+              </div>
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
                 {slots.map((slot) => {
@@ -229,10 +327,10 @@ export default function Book() {
                     <button
                       key={slot}
                       onClick={() => setSelectedSlot(slot)}
-                      className={`py-2 rounded-md border text-sm font-medium transition ${
+                      className={`py-2.5 rounded-xl border text-sm font-semibold transition-all ${
                         active
-                          ? 'border-gray-900 bg-gray-900 text-white'
-                          : 'border-gray-200 bg-white hover:border-gray-400'
+                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-md shadow-indigo-500/25'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600'
                       }`}
                     >
                       {formatSlot(slot)}
@@ -243,24 +341,45 @@ export default function Book() {
             )}
           </section>
         )}
-
-        {/* STEP 4: confirm */}
-        {selectedSlot && (
-          <section className="mb-6 p-4 rounded-lg bg-white border border-gray-200">
-            <p className="text-gray-700 mb-3">
-              Booking <strong>{selectedService?.name}</strong> on{' '}
-              <strong>{selectedDate}</strong> at <strong>{formatSlot(selectedSlot)}</strong>.
-            </p>
-            <button
-              onClick={handleBook}
-              disabled={booking}
-              className="px-5 py-2 rounded-md bg-gray-900 text-white font-medium hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
-            >
-              {booking ? 'Booking…' : 'Confirm booking'}
-            </button>
-          </section>
-        )}
       </div>
+
+      {/* Sticky confirm bar */}
+      {selectedSlot && selectedService && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/90 backdrop-blur-md border-t border-slate-200 shadow-2xl animate-slide-up">
+          <div className="max-w-5xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-0.5">
+                Confirm your booking
+              </div>
+              <div className="text-sm font-medium text-slate-900 truncate">
+                {selectedService.name} · {new Date(selectedSlot).toLocaleDateString(undefined, {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  timeZone: 'UTC',
+                })}{' '}
+                · {formatSlot(selectedSlot)}
+              </div>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <button
+                onClick={resetAll}
+                disabled={booking}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleBook}
+                disabled={booking}
+                className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-50 transition shadow-md shadow-slate-900/10"
+              >
+                {booking ? 'Booking…' : 'Confirm booking'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
