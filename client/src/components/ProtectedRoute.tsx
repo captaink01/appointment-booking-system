@@ -16,9 +16,9 @@ export default function ProtectedRoute({
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
-  if (role && user.role !== role) {
-    // Non-owners who hit /owner/* get sent to the public home
-    return <Navigate to="/" replace />;
-  }
+ if (role && user.role !== role) {
+  const fallback = user.role === 'OWNER' ? '/owner' : '/';
+  return <Navigate to={fallback} replace />;
+}
   return <>{children}</>;
 }

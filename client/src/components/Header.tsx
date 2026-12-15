@@ -18,20 +18,24 @@ export default function Header() {
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
         <Logo />
 
-        <nav className="flex items-center gap-1 sm:gap-2">
-          {user ? (
-            <>
-              <NavLink to="/book" className={({ isActive }) => navLink(isActive)}>
-                Book
-              </NavLink>
-              <NavLink to="/my-appointments" className={({ isActive }) => navLink(isActive)}>
-                My appointments
-              </NavLink>
-              {user.role === 'OWNER' && (
-                <NavLink to="/owner" className={({ isActive }) => navLink(isActive)}>
-                  Dashboard
-                </NavLink>
-              )}
+       <nav className="flex items-center gap-1 sm:gap-2">
+  {user ? (
+    <>
+      {user.role === 'CLIENT' && (
+        <>
+          <NavLink to="/book" className={({ isActive }) => navLink(isActive)}>
+            Book
+          </NavLink>
+          <NavLink to="/my-appointments" className={({ isActive }) => navLink(isActive)}>
+            My appointments
+          </NavLink>
+        </>
+      )}
+      {user.role === 'OWNER' && (
+        <NavLink to="/owner" className={({ isActive }) => navLink(isActive)}>
+          Dashboard
+        </NavLink>
+      )}
 
               <div className="flex items-center gap-3 pl-3 ml-2 border-l border-slate-200">
                 <div className="hidden sm:block text-right leading-tight">

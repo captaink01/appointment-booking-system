@@ -21,9 +21,10 @@ export default function Login() {
     setError(null);
     setLoading(true);
     try {
-      const { user, token } = await api.login(email, password);
-      login(user, token);
-      navigate(fromPath, { replace: true });
+     const { user, token } = await api.login(email, password);
+login(user, token);
+const destination = user.role === 'OWNER' ? '/owner' : fromPath;
+navigate(destination, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong');
     } finally {

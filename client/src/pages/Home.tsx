@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Header from '../components/Header';
 
@@ -10,6 +10,8 @@ export default function Home() {
     { num: '02', title: 'Choose a time', body: 'Pick a date and see only the slots that are actually free.' },
     { num: '03', title: "You're booked", body: 'Get instant confirmation. Show up and skip the wait.' },
   ];
+
+  if (user?.role === 'OWNER') return <Navigate to="/owner" replace />;
 
   return (
     <div className="min-h-screen bg-white">

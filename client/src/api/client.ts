@@ -106,6 +106,16 @@ export const api = {
       token,
     ),
 
+    createService: (
+  data: { name: string; description?: string | null; duration: number; price: number },
+  token: string,
+) =>
+  request<Service>(
+    '/api/owner/services',
+    { method: 'POST', body: JSON.stringify(data) },
+    token,
+  ),
+  
     updateService: (
   id: number,
   data: { name?: string; description?: string | null; duration?: number; price?: number },

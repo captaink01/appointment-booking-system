@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet,  useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import Logo from '../Logo';
 
@@ -41,15 +41,6 @@ export default function OwnerLayout() {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-slate-200">
-          <Link
-            to="/"
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
-          >
-            <span className="w-5 text-center">←</span>
-            Back to site
-          </Link>
-        </div>
       </aside>
 
       {/* Main area */}

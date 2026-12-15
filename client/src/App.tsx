@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -8,6 +8,8 @@ import ProtectedRoute from './components/ProtectedRoute';
 import OwnerLayout from './components/owner/OwnerLayout';
 import OwnerOverview from './pages/owner/OwnerOverview';
 import OwnerAppointments from './pages/owner/OwnerAppointments';
+import OwnerServices from './pages/owner/OwnerServices';
+import OwnerAvailability from './pages/owner/OwnerAvailability';
 
 export default function App() {
   return (
@@ -18,11 +20,11 @@ export default function App() {
 
       <Route
         path="/book"
-        element={<ProtectedRoute><Book /></ProtectedRoute>}
+        element={<ProtectedRoute role="CLIENT"><Book /></ProtectedRoute>}
       />
       <Route
         path="/my-appointments"
-        element={<ProtectedRoute><MyAppointments /></ProtectedRoute>}
+        element={<ProtectedRoute role="CLIENT"><MyAppointments /></ProtectedRoute>}
       />
 
       <Route
@@ -35,9 +37,8 @@ export default function App() {
       >
         <Route index element={<OwnerOverview />} />
         <Route path="appointments" element={<OwnerAppointments />} />
-        {/* /owner/services and /owner/availability come in Part 2 */}
-        <Route path="services" element={<div className="text-slate-500">Coming next…</div>} />
-        <Route path="availability" element={<div className="text-slate-500">Coming next…</div>} />
+        <Route path="services" element={<OwnerServices />} />
+        <Route path="availability" element={<OwnerAvailability />} />
       </Route>
 
       <Route
