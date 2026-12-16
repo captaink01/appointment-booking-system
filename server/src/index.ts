@@ -9,13 +9,15 @@ import authRoutes from './routes/authRoutes';
 import ownerRoutes from './routes/ownerRoutes';
 import availabilityRoutes from './routes/availabilityRoutes';
 import appointmentRoutes from './routes/appointmentRoutes';
+import seedRoutes from './routes/seedRoutes';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-app.use(cors());
+const corsOrigin = process.env.CORS_ORIGIN;
+app.use(cors(corsOrigin ? { origin: corsOrigin } : {}));
 app.use(express.json());
 
 app.get('/health', (_req: Request, res: Response) => {
@@ -34,7 +36,7 @@ app.get('/api/services', asyncWrapper(async (_req: Request, res: Response) => {
 app.get('/api/me', requireAuth, (req: Request, res: Response) => {
   res.json({ user: req.user });
 });
-
+app.use('/api/seed', seedRoutes);
 app.use(errorHandler);
 
 app.listen(PORT, () => {
