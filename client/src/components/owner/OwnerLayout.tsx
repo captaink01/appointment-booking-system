@@ -1,4 +1,4 @@
-import { NavLink, Outlet,  useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import Logo from '../Logo';
 
@@ -11,7 +11,7 @@ const navItems = [
 
 export default function OwnerLayout() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
+ 
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
