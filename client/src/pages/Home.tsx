@@ -14,7 +14,7 @@ export default function Home() {
   if (user?.role === 'OWNER') return <Navigate to="/owner" replace />;
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white cursor-default">
       <Header />
 
       {/* Hero */}
