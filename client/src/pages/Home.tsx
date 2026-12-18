@@ -27,7 +27,7 @@ export default function Home() {
         <div className="max-w-5xl mx-auto px-6 pt-24 pb-20 text-center animate-fade-in">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-medium mb-6">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-            Now booking — no phone calls needed
+            Now booking no phone calls needed
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold tracking-tight text-slate-900 mb-6 leading-[1.05]">
             Book your next visit
@@ -37,7 +37,7 @@ export default function Home() {
             </span>
           </h1>
           <p className="text-lg text-slate-600 max-w-xl mx-auto mb-10">
-            See real availability, pick a slot that fits your day, and get instant confirmation — all from your browser.
+            See real availability, pick a slot that fits your day, and get instant confirmation all from your browser.
           </p>
           <div className="flex items-center justify-center gap-3">
             <Link
@@ -77,7 +77,7 @@ export default function Home() {
       </section>
 
       <footer className="border-t border-slate-200 py-8 text-center text-sm text-slate-500">
-        Bookly — appointment booking made simple.
+        Bookly appointment booking made simple.
       </footer>
     </div>
   );
