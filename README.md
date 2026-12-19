@@ -1,9 +1,11 @@
-# Bookly — Appointment Booking System
+# Bookly  Appointment Booking System
 
 A full-stack appointment booking system for small businesses (barbers, consultants, clinics). Clients book from real availability. Owners manage their services, working hours, and bookings from a dashboard.
 
-**Live demo:** [https://your-app.vercel.app](https://your-app.vercel.app)
-**API:** [https://your-api.up.railway.app](https://your-api.up.railway.app)
+**Live demo:**https://appointment-booking-system-gamma-three.vercel.app/
+**API:** https://appointment-booking-system-9jpa.onrender.com/
+
+> **Note:** The backend runs on a free hosting tier, so the first load can take up to a minute while the server wakes up. After that it's fast.
 
 Demo accounts:
 - Owner: `owner@example.com` / `password123`
@@ -19,17 +21,18 @@ Demo accounts:
 | Database | PostgreSQL 16 |
 | ORM | Prisma 7 (with `@prisma/adapter-pg` driver adapter) |
 | Auth | JWT (stateless) + bcrypt password hashing |
-| Deployment | Vercel (frontend) + Railway (backend + PostgreSQL) |
+| Deployment | Vercel (frontend) + Render (backend) + Neon (PostgreSQL) |
 
 ## Architecture
-┌──────────────┐ HTTPS ┌──────────────────┐ ┌────────────┐
-│ React SPA │ ─────────────────▶ │ Express API │ ────▶ │ PostgreSQL │
-│ (Vercel) │ ◀───────────────── │ (Railway) │ ◀──── │ (Railway) │
-└──────────────┘ JSON + JWT └──────────────────┘ └────────────┘
 
-text
+```
+┌──────────────┐       HTTPS        ┌──────────────────┐       ┌────────────┐
+│  React SPA   │ ─────────────────▶ │   Express API    │ ────▶ │ PostgreSQL │
+│   (Vercel)   │ ◀───────────────── │    (Render)      │ ◀──── │   (Neon)   │
+└──────────────┘     JSON + JWT     └──────────────────┘       └────────────┘
+```
 
-The frontend and backend are separate deployments. The frontend is a static bundle. The backend is a Node process with the database attached. Authentication is stateless: the JWT carries identity, and the server does not maintain sessions.
+The frontend and backend are separate deployments. The frontend is a static bundle. The backend is a Node process connected to a managed PostgreSQL database. Authentication is stateless: the JWT carries identity, and the server does not maintain sessions.
 
 ## What it does
 
@@ -83,3 +86,4 @@ npm run dev              # http://localhost:4000
 cd client
 npm install
 npm run dev              # http://localhost:5173
+```
