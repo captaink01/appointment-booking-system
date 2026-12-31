@@ -2,5 +2,16 @@ node_modules/
 .env
 dist/
 .DS_Store
-EOF
 /src/generated/prisma
+
+.env.*
+!.env.example
+test-results/
+playwright-report/
+coverage/
+server/.agents/skills/
+server/.claude/skills/
+server/.cursor/skills/
+server/.devin/skills/
+server/.windsurf/skills/
+server/skills-lock.json
