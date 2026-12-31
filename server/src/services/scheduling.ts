@@ -25,7 +25,12 @@ export async function slotsFor(tx: Tx, serviceId: number, date: string, exclude?
   const [service, closed, windows, busy] = await Promise.all([
     tx.service.findFirst({ where: { id: serviceId, archived: false } }),
     tx.closure.findUnique({ where: { date } }),
-    tx.availability.findMany({ where: { dayOfWeek: day.weekday % 7 } }),
+    tx.availability.findMany({
+      where: {
+        dayOfWeek: day.weekday % 7,
+        owner: { role: 'OWNER', email: { not: 'owner@example.com' } },
+      },
+    }),
     tx.appointment.findMany({
       where: {
         id: exclude ? { not: exclude } : undefined,
@@ -59,6 +64,8 @@ export function reserve(userId: number, startTime: string, serviceId?: number, i
       start.toISODate()!,
       id,
     );
+    if (old?.startTime.getTime() === start.toMillis())
+      throw new Problem(409, 'Choose a different time.');
     if (!slots.includes(start.toJSDate().toISOString()))
       throw new Problem(409, 'That time is unavailable. Please choose another slot.');
     const data = {

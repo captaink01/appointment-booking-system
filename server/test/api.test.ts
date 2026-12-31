@@ -32,7 +32,7 @@ async function register(name: string) {
   return body.accessToken;
 }
 before(async () => {
-  db = await database(55436);
+  db = await database(55436, true);
   api = request(db.app);
   owner = (await api.post('/api/auth/login').send(db.owner).expect(200)).body.accessToken;
   a = await register('ada');
@@ -41,6 +41,13 @@ before(async () => {
 after(async () => db?.close());
 test('migrations rerun safely and readiness reaches Postgres', async () => {
   db.migrate();
+  const old = await db.prisma.appointment.findFirstOrThrow({ where: { id: 1 } });
+  assert.equal(old.bookedName, 'Haircut');
+  assert.equal(old.bookedPrice.toString(), '25.5');
+  assert.equal(
+    (await db.prisma.user.findUniqueOrThrow({ where: { id: 1 } })).email,
+    db.owner.email,
+  );
   await api.get('/health').expect(200, { status: 'ready' });
   assert.equal((await api.get('/api/services')).body.length, 3);
 });

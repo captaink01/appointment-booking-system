@@ -48,7 +48,13 @@ export function createApp() {
   app.get('/api/services', async (_req, res) => {
     res.json(await prisma.service.findMany({ where: { archived: false }, orderBy: { id: 'asc' } }));
   });
-  app.get('/api/config', (_req, res) => res.json({ zone: config.zone }));
+  app.get('/api/config', async (_req, res) => {
+    const privateOwner = await prisma.user.findFirst({
+      where: { role: 'OWNER', email: { not: 'owner@example.com' } },
+      select: { id: true },
+    });
+    res.json({ zone: config.zone, accepting: !!privateOwner });
+  });
   app.use('/api/auth', auth);
   app.use('/api/owner', owner);
   app.use('/api/availability', availability);
