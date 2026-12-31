@@ -2,11 +2,6 @@ import { test, expect, type Page } from '@playwright/test';
 import { DateTime } from 'luxon';
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function link(page: Page, name: string) {
-  if (
-    !(await page.getByRole('link', { name, exact: true }).isVisible()) &&
-    (await action(page, 'Toggle navigation').isVisible())
-  )
-    await action(page, 'Toggle navigation').click();
   await page.getByRole('link', { name, exact: true }).click();
 }
 async function photo(page: Page, name: string) {
@@ -54,8 +49,11 @@ test('local demo, persisted theme, booking, owner confirmation and reset', async
   await page.getByLabel('Filter status').selectOption('PENDING');
   const visit = page.locator('article').filter({ hasText: '9:00 AM' });
   await visit.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Visit confirmed')).toBeVisible();
   await expect(visit).toHaveCount(0);
   await action(page, 'Customer view').click();
+  await expect(page.getByRole('heading', { name: 'Choose a service' })).toBeVisible();
+  if (form === 'phone') await action(page, 'Toggle navigation').click();
   await link(page, 'My appointments');
   await expect(visit).toContainText('confirmed');
   await action(page, 'Reset').click();
