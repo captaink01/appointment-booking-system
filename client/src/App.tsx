@@ -1,54 +1,53 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useSession } from './auth/session';
 import Home from './pages/Home';
-import Login from './pages/Login';
-import Register from './pages/Register';
 import Book from './pages/Book';
+import Auth from './pages/Auth';
+import Header from './components/Header';
 import MyAppointments from './pages/MyAppointments';
-import ProtectedRoute from './components/ProtectedRoute';
 import OwnerLayout from './components/owner/OwnerLayout';
 import OwnerOverview from './pages/owner/OwnerOverview';
 import OwnerAppointments from './pages/owner/OwnerAppointments';
 import OwnerServices from './pages/owner/OwnerServices';
 import OwnerAvailability from './pages/owner/OwnerAvailability';
-
 export default function App() {
+  const { user } = useSession();
+  const location = useLocation();
+  const owner = user?.role === 'OWNER';
+  const home = owner ? '/owner' : user ? '/book' : '/';
+  const redirect = <Navigate to={home} replace />;
+  const login = user || import.meta.env.DEMO_ONLY ? redirect : <Auth />;
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-
+      <Route path="/" element={user ? redirect : <Home />} />
+      <Route path="/login" element={login} />
       <Route
-        path="/book"
-        element={<ProtectedRoute role="CLIENT"><Book /></ProtectedRoute>}
+        path="/register"
+        element={user || import.meta.env.DEMO_ONLY ? redirect : <Auth key="register" register />}
       />
       <Route
-        path="/my-appointments"
-        element={<ProtectedRoute role="CLIENT"><MyAppointments /></ProtectedRoute>}
-      />
-
-      <Route
-        path="/owner"
         element={
-          <ProtectedRoute role="OWNER">
-            <OwnerLayout />
-          </ProtectedRoute>
+          user && !owner ? (
+            <>
+              <Header />
+              <Outlet />
+            </>
+          ) : (
+            redirect
+          )
         }
       >
+        <Route path="/book" element={<Book key={location.key} />} />
+        <Route path="/my-appointments" element={<MyAppointments />} />
+      </Route>
+      <Route path="/owner" element={owner ? <OwnerLayout /> : redirect}>
         <Route index element={<OwnerOverview />} />
-        <Route path="appointments" element={<OwnerAppointments />} />
+        <Route path="appointments" element={<OwnerAppointments key="visits" />} />
+        <Route path="customers" element={<OwnerAppointments key="people" customers />} />
         <Route path="services" element={<OwnerServices />} />
         <Route path="availability" element={<OwnerAvailability />} />
       </Route>
-
-      <Route
-        path="*"
-        element={
-          <div className="min-h-screen flex items-center justify-center bg-slate-50">
-            <p className="text-slate-600">Page not found</p>
-          </div>
-        }
-      />
+      <Route path="*" element={redirect} />
     </Routes>
   );
 }

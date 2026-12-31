@@ -1,84 +1,168 @@
-import { Link, Navigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Play,
+  CalendarDays,
+  Scissors,
+  Clock3,
+  Sparkles,
+  Blend,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Header from '../components/Header';
-
+import Logo from '../components/Logo';
+import { useSession } from '../auth/session';
+import { demo } from '../api/demo';
+import { useLoad } from '../api/useLoad';
+import { today, money, format } from '../lib';
+import { Waiting } from '../components/Controls';
+const photos = [
+  ['studio', 'A barber giving a beard trim'],
+  ['1585747860715-2ba37e788b70', 'Barber chairs in the studio'],
+  ['1621605815971-fbc98d665033', 'Barber tools on a wooden counter'],
+];
 export default function Home() {
-  const { user } = useAuth();
-
-  const steps = [
-    { num: '01', title: 'Pick a service', body: 'Choose what you need from the list of offerings.' },
-    { num: '02', title: 'Choose a time', body: 'Pick a date and see only the slots that are actually free.' },
-    { num: '03', title: "You're booked", body: 'Get instant confirmation. Show up and skip the wait.' },
-  ];
-
-  if (user?.role === 'OWNER') return <Navigate to="/owner" replace />;
-
+  const { explore, tour } = useSession();
+  const [photo, show] = useState(0);
+  const catalogue = useLoad('catalogue', async () => {
+    const services = await demo.services();
+    const start = today('UTC');
+    for (let i = 0; i < 14 && services.length; i++) {
+      const day = start.plus({ days: i });
+      const slots = await demo.slots(services[0].id, day.toISODate()!);
+      if (slots.length)
+        return {
+          services,
+          next:
+            (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : day.toFormat('ccc, LLL d')) +
+            ', ' +
+            format(slots[0], 'UTC', 'h:mm a') +
+            ' UTC',
+          date: day.toISODate(),
+        };
+    }
+    return { services, next: 'Explore the calendar', date: null };
+  });
+  const book = (id?: number, date?: string | null) =>
+    explore('CLIENT', '/book' + (id ? '?service=' + id + (date ? '&date=' + date : '') : ''));
+  const data = catalogue.data;
   return (
-    <div className="min-h-screen bg-white cursor-default">
+    <>
       <Header />
-
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-indigo-50/60 via-white to-white" />
-        <div
-          className="absolute top-0 left-1/2 -translate-x-1/2 w-[80rem] h-[40rem] rounded-full opacity-30 blur-3xl -z-10"
-          style={{ background: 'radial-gradient(circle, #a5b4fc 0%, transparent 70%)' }}
-        />
-        <div className="max-w-5xl mx-auto px-6 pt-24 pb-20 text-center animate-fade-in">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-medium mb-6">
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-            Now booking no phone calls needed
-          </div>
-          <h1 className="text-5xl sm:text-6xl font-bold tracking-tight text-slate-900 mb-6 leading-[1.05]">
-            Book your next visit
-            <br />
-            <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
-              in under a minute.
-            </span>
-          </h1>
-          <p className="text-lg text-slate-600 max-w-xl mx-auto mb-10">
-            See real availability, pick a slot that fits your day, and get instant confirmation all from your browser.
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <Link
-              to={user ? '/book' : '/register'}
-              className="px-6 py-3 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 transition shadow-lg shadow-slate-900/10 hover:shadow-slate-900/25"
-            >
-              {user ? 'Book now' : 'Get started'}
-            </Link>
-            {!user && (
-              <Link
-                to="/login"
-                className="px-6 py-3 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 transition"
-              >
-                Log in
-              </Link>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="max-w-5xl mx-auto px-6 py-20">
-        <div className="grid md:grid-cols-3 gap-6">
-          {steps.map((s) => (
-            <div
-              key={s.num}
-              className="p-6 rounded-2xl border border-slate-200 bg-white hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-500/5 transition"
-            >
-              <div className="text-xs font-semibold text-indigo-600 mb-3 tracking-widest">
-                {s.num}
-              </div>
-              <h3 className="text-lg font-semibold text-slate-900 mb-2">{s.title}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{s.body}</p>
+      <main className="container">
+        <section className="hero">
+          <div className="intro">
+            <div className="eyebrow">
+              <span className="live-dot" />
+              Barber studio · Demo
             </div>
-          ))}
-        </div>
-      </section>
-
-      <footer className="border-t border-slate-200 py-8 text-center text-sm text-slate-500">
-        Bookly appointment booking made simple.
+            <h1>
+              Good hair.
+              <br />
+              <em>Great timing.</em>
+            </h1>
+            <p>Find your service, choose a time and manage your next visit in one place.</p>
+            <div className="row hero-actions">
+              <button className="primary" onClick={() => book()}>
+                Book a visit <ArrowRight />
+              </button>
+              <button className="tour" onClick={tour}>
+                <span>
+                  <Play />
+                </span>
+                Take a tour
+              </button>
+            </div>
+          </div>
+          <div className="gallery">
+            <img src={'/' + photos[photo][0] + '.webp'} alt={photos[photo][1]} />
+            {data && (
+              <button
+                className="next-slot row"
+                onClick={() => book(data.services[0]?.id, data.date)}
+              >
+                <span className="tile">
+                  <CalendarDays />
+                </span>
+                <span>
+                  <small>Next available</small>
+                  <strong>{data.next}</strong>
+                </span>
+              </button>
+            )}
+            <div className="arrows row">
+              <button aria-label="Previous photo" onClick={() => show((photo + 2) % 3)}>
+                <ArrowLeft />
+              </button>
+              <button aria-label="Next photo" onClick={() => show((photo + 1) % 3)}>
+                <ArrowRight />
+              </button>
+            </div>
+          </div>
+        </section>
+        <section className="home-section" id="services">
+          <div className="row split">
+            <h2>Our services</h2>
+            <button className="link" onClick={() => book()}>
+              View availability <ArrowUpRight />
+            </button>
+          </div>
+          {data ? (
+            <div className="services">
+              {data.services.map((s, i) => {
+                const Icon = [Scissors, Blend, Sparkles][i % 3];
+                return (
+                  <button
+                    key={s.id}
+                    className={'service-card color' + (i % 3)}
+                    onClick={() => book(s.id)}
+                  >
+                    <span className="row split">
+                      <span className="tile">
+                        <Icon />
+                      </span>
+                      <ArrowUpRight />
+                    </span>
+                    <strong>{s.name}</strong>
+                    <span className="row service-bottom">
+                      <Clock3 />
+                      {s.duration} min <b>{money(s.price)}</b>
+                    </span>
+                  </button>
+                );
+              })}
+              {!data.services.length && (
+                <p>All sample services are archived. Reset the demo to restore them.</p>
+              )}
+            </div>
+          ) : (
+            <Waiting {...catalogue} />
+          )}
+        </section>
+        <section className="home-section" id="how">
+          <h2>How it works</h2>
+          <div className="services">
+            {[
+              ['Select a service', 'Explore the sample studio or log in for real appointments.'],
+              ['Request a time', 'Choose an available slot. The studio reviews your request.'],
+              ['Manage your visit', 'Track the status, reschedule or cancel from My appointments.'],
+            ].map(([title, copy], i) => (
+              <article key={title}>
+                <small>0{i + 1}</small>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+      <footer className="row split container">
+        <Logo />
+        <span>Sample studio · Demo changes stay in this browser</span>
+        {!import.meta.env.DEMO_ONLY && <Link to="/register">Create account</Link>}
       </footer>
-    </div>
+    </>
   );
 }

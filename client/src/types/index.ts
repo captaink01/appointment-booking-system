@@ -1,51 +1,41 @@
 export type Role = 'CLIENT' | 'OWNER';
-export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
-
-export interface User {
-  id: number;
-  email: string;
-  name: string;
-  role: Role;
-}
-
-export interface AuthResponse {
-  user: User;
-  token: string;
-}
-
-export interface Service {
+export type Person = { id: number; name: string; email: string };
+export type User = Person & { role: Role };
+export type Service = {
   id: number;
   name: string;
   description: string | null;
   duration: number;
-  price: number;
-  createdAt: string;
-}
-
-export interface AvailabilityBlock {
+  price: string | number;
+  archived: boolean;
+};
+export type Status = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+export type Visit = {
   id: number;
-  dayOfWeek: number;
-  startTime: string;
-  endTime: string;
-  ownerId: number;
-}
-
-export interface Appointment {
-  id: number;
-  startTime: string;
-  endTime: string;
-  status: AppointmentStatus;
+  serviceId: number;
   userId: number;
-  serviceId: number;
-  createdAt: string;
-  service?: { id: number; name: string; duration: number };
-  user?: { id: number; name: string; email: string };
-}
-
-export interface AvailabilityResponse {
-  date: string;
-  serviceId: number;
-  serviceName: string;
-  duration: number;
-  slots: string[];
-}
+  bookedName: string;
+  bookedPrice: string | number;
+  startTime: string;
+  endTime: string;
+  status: Status;
+  user?: Person;
+};
+export type Block = { dayOfWeek: number; startTime: string; endTime: string };
+export type Hours = { blocks: Block[]; closures: string[] };
+export type Page<T> = { items: T[]; total: number; take: number };
+export type Summary = {
+  visits: number;
+  customers: number;
+  pending: number;
+  revenue: number | string;
+};
+export type Customer = Person & { _count: { appointments: number } };
+export type Query = {
+  page: number;
+  date?: string;
+  days?: number;
+  q?: string;
+  status?: string;
+  customer?: number;
+};
