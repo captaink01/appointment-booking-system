@@ -2,14 +2,16 @@
   "name": "server",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "dist/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test test/*.test.ts",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "postinstall": "npx prisma7 generate",
-    "contract:emit": "prisma contract emit"
+    "postinstall": "prisma7 generate",
+    "sandbox": "tsx test/sandbox.ts",
+    "migrate": "prisma7 migrate deploy",
+    "seed": "tsx prisma/seed.ts"
   },
   "keywords": [],
   "author": "",
@@ -20,21 +22,34 @@
     "@prisma/client": "^7.10.1",
     "@prisma/prisma7": "^7.10.1",
     "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "pg": "^8.23.1"
+    "luxon": "^3.7.2",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@prisma/cli-engine": "^0.10.4",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/luxon": "^3.7.6",
     "@types/node": "^26.6.10",
     "@types/pg": "^8.23.1",
-    "nodemon": "^3.1.14",
+    "@types/supertest": "^7.2.1",
+    "embedded-postgres": "^17.12.0-beta.19",
+    "prettier": "^3.10.3",
+    "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "mysql2": "3.27.0",
+    "effect": "^3.22.1"
   }
 }

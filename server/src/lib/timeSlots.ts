@@ -1,55 +1,38 @@
+import { DateTime } from 'luxon';
 export type AvailabilityBlock = { startTime: string; endTime: string };
 export type BusyBlock = { startTime: Date; endTime: Date };
 
-/**
- * Generates candidate start times for a given day.
- *
- * - The target date is passed at 00:00 UTC.
- * - Availability strings "HH:MM" are interpreted as UTC.
- * - Slot step equals the service duration (so slots don't overlap each other).
- * - A slot is returned only if it fits inside the availability window
- *   AND does not overlap any existing booking.
- */
+// Anchor the slot grid to opening time, even when a shorter break intervenes.
+// Local window boundaries, elapsed service minutes, UTC comparisons.
 export function generateSlots(
-  availability: AvailabilityBlock[],
-  existingBookings: BusyBlock[],
-  date: Date,
-  serviceDurationMinutes: number,
-): Date[] {
-  if (serviceDurationMinutes <= 0) {
-    throw new Error('serviceDurationMinutes must be > 0');
-  }
-
-  const stepMs = serviceDurationMinutes * 60_000;
-  const slots: Date[] = [];
-
-  for (const block of availability) {
-    const [startH, startM] = block.startTime.split(':').map(Number);
-    const [endH, endM] = block.endTime.split(':').map(Number);
-
-    const windowStart = new Date(date);
-    windowStart.setUTCHours(startH, startM, 0, 0);
-
-    const windowEnd = new Date(date);
-    windowEnd.setUTCHours(endH, endM, 0, 0);
-
-    let cursor = windowStart.getTime();
-    const windowEndMs = windowEnd.getTime();
-
-    while (cursor + stepMs <= windowEndMs) {
-      const slotStart = cursor;
-      const slotEnd = cursor + stepMs;
-
-      const overlaps = existingBookings.some(
-        (b) => slotStart < b.endTime.getTime() && slotEnd > b.startTime.getTime(),
-      );
-
-      if (!overlaps) slots.push(new Date(slotStart));
-
-      cursor += stepMs;
+  windows: AvailabilityBlock[],
+  busy: BusyBlock[],
+  day: DateTime,
+  duration: number,
+  now = Date.now(),
+) {
+  if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return [];
+  const step = duration * 60000;
+  const slots = new Set<number>();
+  for (const block of windows) {
+    const at = (time: string) =>
+      DateTime.fromISO(day.toISODate() + 'T' + time, { zone: day.zoneName! });
+    const open = at(block.startTime),
+      close = at(block.endTime);
+    if (
+      !open.isValid ||
+      !close.isValid ||
+      open.toFormat('HH:mm') !== block.startTime ||
+      close.toFormat('HH:mm') !== block.endTime
+    )
+      continue;
+    for (let start = open.toMillis(); start + step <= close.toMillis(); start += step) {
+      if (
+        start > now &&
+        !busy.some((b) => start < b.endTime.getTime() && start + step > b.startTime.getTime())
+      )
+        slots.add(start);
     }
   }
-
-  // Sort just in case availability blocks are out of order
-  return slots.sort((a, b) => a.getTime() - b.getTime());
+  return [...slots].sort((a, b) => a - b).map((s) => new Date(s).toISOString());
 }
