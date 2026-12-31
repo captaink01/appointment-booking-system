@@ -1,75 +1,17 @@
-# React + TypeScript + Vite
+# Bookly web client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19, React Router 7, TypeScript, Luxon and Vite. See the [root instructions](../README.md) to start the app. The Vite proxy uses `API_PROXY_TARGET` for local development and preview. [Vercel rewrites](vercel.json) serve the API under the frontend origin in production. No database passwords or owner credentials belong in this package.
 
-Currently, two official plugins are available:
+## Where to start
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- [App](src/App.tsx) selects guest, client and owner routes. The API checks authorization independently.
+- [Session provider](src/auth/AuthContext.tsx) restores sign-in before routing. The two [API](src/api/client.ts) and [sample](src/api/demo.ts) implementations share a TypeScript interface. Demo data is fictional, local and resettable.
+- [Booking](src/pages/Book.tsx) displays times in the configured studio timezone. [useLoad](src/api/useLoad.ts) discards stale responses when a visitor changes dates quickly.
+- [Dashboard](src/pages/owner/OwnerOverview.tsx) shows day and week views. Choose a day in the week view to manage individual requests. The weekly grid scrolls horizontally on small screens.
+- Themes follow the operating system until changed with the sun or moon. Browser storage keeps the selection.
 
-## React Compiler
+Run `npm run lint`, `npm test` and `npm run build` here. The [browser tests](e2e/bookly.spec.ts) use the built files and the local API sandbox. Set `SCREENSHOTS` to an output directory when running `npm run e2e` to capture the example screens. Use `CHROMIUM_PATH` to specify an existing Chromium executable.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Assets
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+Gallery photographs are served locally from Unsplash under the [Unsplash License](https://unsplash.com/license). Original sources include the [barber](https://images.unsplash.com/photo-1503951914875-452162b0f3f1), [studio](https://images.unsplash.com/photo-1585747860715-2ba37e788b70) and [tools](https://images.unsplash.com/photo-1621605815971-fbc98d665033). Manrope and Instrument Serif are bundled through Fontsource. Icons are from Lucide.

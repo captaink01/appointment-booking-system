@@ -1,0 +1,32 @@
+name: Bookly checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - run: npm ci --prefix server
+      - run: npm ci --prefix client
+      - run: npm run build --prefix server
+      - run: npm test --prefix server
+      - run: npm run lint --prefix client
+      - run: npm test --prefix client
+      - run: npm run build --prefix client
+      - run: npx playwright install --with-deps chromium
+        working-directory: client
+      - run: npm run e2e --prefix client

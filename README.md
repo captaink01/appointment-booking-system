@@ -1,89 +1,72 @@
-# Bookly  Appointment Booking System
+# Bookly · Studio appointments
 
-A full-stack appointment booking system for small businesses (barbers, consultants, clinics). Clients book from real availability. Owners manage their services, working hours, and bookings from a dashboard.
+[Explore the live demo](https://appointment-booking-system-gamma-three.vercel.app/) · [Engineering walkthrough](docs/engineering.md) · [Deployment](docs/deployment.md) · [Automated checks](https://github.com/captaink01/appointment-booking-system/actions/workflows/checks.yml)
 
-**Live demo:**https://appointment-booking-system-gamma-three.vercel.app/
-**API:** https://appointment-booking-system-9jpa.onrender.com/
+A full-stack appointment planner for a single barber studio. Customers request, reschedule and cancel visits. The owner approves requests, sets breaks and days off, manages services and reviews customer history.
 
-> **Note:** The backend runs on a free hosting tier, so the first load can take up to a minute while the server wakes up. After that it's fast.
+![Bookly sample studio](docs/desktop-light.png)
 
-Demo accounts:
-- Owner: `owner@example.com` / `password123`
-- Client: register your own, or use `client@example.com` / `password123`
+[Dark mode](docs/desktop-dark.png) · [Mobile booking](docs/phone-pick.png) · [Owner calendar](docs/desktop-owner.png)
 
-## Tech stack
+## Try both roles
 
-| Layer | Choice |
-|---|---|
-| Frontend | React 18 + TypeScript + Vite + Tailwind CSS v4 |
-| Routing | React Router v6 |
-| Backend | Express + TypeScript |
-| Database | PostgreSQL 16 |
-| ORM | Prisma 7 (with `@prisma/adapter-pg` driver adapter) |
-| Auth | JWT (stateless) + bcrypt password hashing |
-| Deployment | Vercel (frontend) + Render (backend) + Neon (PostgreSQL) |
+1. Choose **Book a visit**, select a service and pick a future date and time. Submit a request.
+2. Choose **Owner view → Appointments**. Filter by **Pending** and confirm the request.
+3. Switch to **Customer view → My appointments**. Check the updated status or move the visit. On phones, open the menu to find My appointments.
+4. Try **Hours** as the owner. Block a date, save and check its availability as a customer. **Reset** restores the fictional examples.
+
+The sample studio runs in browser storage. No login or shared customer database is involved. **Log in** opens the separate hosted account system. Real booking requests require a privately provisioned studio owner. The public demo works even while the hosted API is asleep.
+
+## Run locally with WSL or Linux
+
+Use Node.js 24, npm and a regular user account. With nvm installed, `nvm install` in the project root selects the version in [.nvmrc](.nvmrc).
+
+```bash
+git clone https://github.com/captaink01/appointment-booking-system.git
+cd appointment-booking-system
+npm ci --prefix server
+npm ci --prefix client
+npm run sandbox --prefix server
+```
+
+In a second terminal at the project root, run `npm run dev --prefix client`. Open [localhost:5173](http://localhost:5173). Choose **Log in → Create an account** to try a database-backed visit. See [server setup](server/README.md) for the disposable owner's login and persistent database instructions.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  UI[React 19 and TypeScript] -->|Demo| Local[Browser storage]
+  UI -->|Account| Proxy[Vite or Vercel /api]
+  Proxy --> API[Express 5]
+  API --> Rules[Zod and scheduling service]
+  Rules --> ORM[Prisma 7]
+  ORM --> DB[(PostgreSQL)]
 ```
-┌──────────────┐       HTTPS        ┌──────────────────┐       ┌────────────┐
-│  React SPA   │ ─────────────────▶ │   Express API    │ ────▶ │ PostgreSQL │
-│   (Vercel)   │ ◀───────────────── │    (Render)      │ ◀──── │   (Neon)   │
-└──────────────┘     JSON + JWT     └──────────────────┘       └────────────┘
-```
 
-The frontend and backend are separate deployments. The frontend is a static bundle. The backend is a Node process connected to a managed PostgreSQL database. Authentication is stateless: the JWT carries identity, and the server does not maintain sessions.
+- [React interface](client/src/App.tsx) with React Router 7, responsive CSS, light and dark themes, and an interactive tour.
+- [Scheduling service](server/src/services/scheduling.ts) shares one slot generator between reads and writes, uses the studio's timezone and checks the calendar again during each reservation.
+- [Database constraints](server/prisma/migrations/20261201000000_booking_integrity/migration.sql) reject overlapping active appointments. Each booking records its service name and price.
+- [Authentication](server/src/routes/authRoutes.ts) uses bcrypt, short-lived access tokens, rotating HttpOnly cookies and revocable sessions. The server checks ownership and role on protected requests.
+- [Owner API](server/src/routes/ownerRoutes.ts) handles weekly hours, date exceptions, paginated searches, day and week calendars, visit counts and completed appointment value.
 
-## What it does
+## Tests
 
-**Clients** register an account, browse services, pick a date, see only the slots that are actually free, and book. They can see and cancel their own appointments.
-
-**Owners** see every booking, confirm or complete them, cancel with a modal confirmation, manage services (create/edit/delete), and edit their weekly working hours. Changes to availability immediately affect what clients can book.
-
-## Booking logic
-
-The availability endpoint generates candidate time slots by:
-
-1. Reading the owner's `Availability` rows for the weekday of the target date.
-2. Walking each window in steps of the service's duration.
-3. Filtering out any slot that overlaps an existing `PENDING` or `CONFIRMED` appointment.
-
-The booking endpoint prevents double-booking with a **Serializable transaction**. Two clients requesting the same slot at the same millisecond cannot both succeed — PostgreSQL aborts the losing transaction at commit time, and the API returns `409 Conflict`.
-
-## Design decisions
-
-**Single-tenant.** One business per deployment. The owner account is provisioned via `prisma/seed.ts` (development) or a gated `POST /api/seed` endpoint (production). Public self-registration is reserved for clients. A public "register as owner" form would be a privilege-escalation bug, not a feature.
-
-**Timezone simplification.** All times are treated as UTC end to end. Availability `HH:MM` strings are UTC. Dates are UTC-anchored. This is a portfolio-scope simplification; a production deployment would add a `Business.timezone` column and convert on both sides.
-
-**Stateless auth.** JWT is signed but not encrypted. Role changes only propagate on the next login. A production app would use short-lived access tokens + refresh tokens stored in the DB.
-
-## Known limitations (future work)
-
-- No email notifications — confirmations exist only in-app.
-- No timezone-aware dates — see Design Decisions.
-- No cancellation window (e.g. "no cancels within 24 hours").
-- No buffer between appointments (haircut cleanup, clinic room sanitization).
-- Services with appointment history cannot be deleted — the FK forbids it. A production app would add an `archived` boolean.
-- Overnight availability (e.g. 22:00–02:00) is unsupported.
-- Owner dashboard sidebar is hidden on mobile.
-- No live sync — a slot booked by another user is not removed from your view until you refresh.
-
-## Local development
-
-Requires Node 20+, PostgreSQL 16, and a WSL or Linux shell.
+Stop the sandbox before running browser tests. From the repository root, run the following after installing both dependency sets.
 
 ```bash
-# Terminal 1 — backend
-cd server
-npm install
-cp .env.example .env     # fill in DATABASE_URL, JWT_SECRET, SEED_TOKEN
-npx prisma7 migrate dev
-npx tsx prisma/seed.ts
-npm run dev              # http://localhost:4000
-
-# Terminal 2 — frontend
-cd client
-npm install
-npm run dev              # http://localhost:5173
+npm run build --prefix server
+npm test --prefix server
+npm run lint --prefix client
+npm test --prefix client
+npm run build --prefix client
+(cd client && npx playwright install --with-deps chromium)
+npm run e2e --prefix client
 ```
+
+The [workflow](.github/workflows/checks.yml) runs on pull requests and pushes to main. The [API suite](server/test/api.test.ts) upgrades a legacy fixture in disposable PostgreSQL. The [browser suite](client/e2e/bookly.spec.ts) starts an empty database, migrates it and exercises the production client in desktop and phone-sized Chromium. Neither suite requires a hosted secret.
+
+## Scope
+
+One business, one simultaneous appointment, USD prices and one configurable business timezone. Customers can request a new time before a visit starts. A successful change releases the original slot and requires confirmation again. Existing visits remain on the calendar after a schedule change. Completed value is an estimate of service value. Payments, email delivery, password recovery, multiple staff and overnight working hours are outside the current scope.
+
+[Client notes and photo credits](client/README.md) · [API and data model](server/README.md)

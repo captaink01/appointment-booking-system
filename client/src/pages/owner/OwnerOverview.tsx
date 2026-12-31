@@ -1,131 +1,135 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError } from '../../api/client';
-import { useAuth } from '../../auth/AuthContext';
-import type { Appointment } from '../../types';
-
+import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
+import { useLoad } from '../../api/useLoad';
+import { useSession } from '../../auth/session';
+import { Waiting, Pager } from '../../components/Controls';
+import VisitCard from '../../components/VisitCard';
+import { today, money, format } from '../../lib';
 export default function OwnerOverview() {
-  const { token } = useAuth();
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!token) return;
-    api
-      .ownerAppointments(token)
-      .then(setAppointments)
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : 'Failed to load'),
-      )
-      .finally(() => setLoading(false));
-  }, [token]);
-
-  const now = Date.now();
-  const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
-  const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
-  const weekEnd = new Date(now + 7 * 24 * 60 * 60 * 1000);
-
-  const pending = appointments.filter((a) => a.status === 'PENDING');
-  const today = appointments.filter(
-    (a) =>
-      new Date(a.startTime).getTime() >= startOfDay.getTime() &&
-      new Date(a.startTime).getTime() <= endOfDay.getTime() &&
-      a.status !== 'CANCELLED',
+  const { api, zone } = useSession();
+  const [day, setDay] = useState(() => today(zone));
+  const [week, toggle] = useState(false);
+  const [page, setPage] = useState(1);
+  const first = week ? day.startOf('week') : day;
+  const date = first.toISODate()!;
+  const stats = useLoad('summary', () => api.summary());
+  const list = useLoad(date + week + page, () =>
+    api.appointments({ date, days: week ? 7 : 1, page }),
   );
-  const upcoming = appointments
-    .filter(
-      (a) =>
-        new Date(a.startTime).getTime() > now &&
-        new Date(a.startTime).getTime() <= weekEnd.getTime() &&
-        a.status !== 'CANCELLED',
-    )
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-  const stats = [
-    { label: 'Pending', value: pending.length, accent: 'text-amber-600' },
-    { label: "Today's appointments", value: today.length, accent: 'text-indigo-600' },
-    { label: 'Next 7 days', value: upcoming.length, accent: 'text-slate-900' },
-    { label: 'Total (all time)', value: appointments.length, accent: 'text-slate-900' },
-  ];
-
-  if (loading) {
-    return <p className="text-slate-500">Loading…</p>;
+  function change(d: typeof day, w = week) {
+    setDay(d);
+    toggle(w);
+    setPage(1);
   }
-
+  const s = stats.data;
   return (
-    <div className="space-y-8 animate-fade-in">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 mb-1">
-          Overview
-        </h1>
-        <p className="text-slate-600">A quick look at your business today.</p>
+    <>
+      <div className="row split">
+        <h1>Calendar</h1>
+        <Link className="link" to="/owner/appointments">
+          All visits <ArrowUpRight />
+        </Link>
       </div>
-
-      {error && (
-        <div className="px-4 py-3 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-100">
-          {error}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((s) => (
-          <div
-            key={s.label}
-            className="p-5 rounded-2xl bg-white border border-slate-200"
-          >
-            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-              {s.label}
+      {s ? (
+        <div className="stats">
+          {[
+            ['Today', s.visits],
+            ['Pending', s.pending],
+            ['Customers', s.customers],
+            ['Completed value', money(s.revenue)],
+          ].map(([label, n]) => (
+            <div className="panel" key={label}>
+              <small>{label}</small>
+              <strong>{n}</strong>
             </div>
-            <div className={`text-3xl font-bold ${s.accent}`}>{s.value}</div>
-          </div>
-        ))}
-      </div>
-
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-slate-900">Upcoming (next 7 days)</h2>
-          <Link
-            to="/owner/appointments"
-            className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
-          >
-            View all →
-          </Link>
+          ))}
         </div>
-        {upcoming.length === 0 ? (
-          <div className="p-8 rounded-2xl border border-dashed border-slate-300 text-center text-slate-500">
-            Nothing booked in the next 7 days.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {upcoming.slice(0, 5).map((a) => (
-              <div
-                key={a.id}
-                className="p-4 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="font-medium text-slate-900 truncate">
-                    {a.service?.name} — {a.user?.name ?? 'Client'}
+      ) : (
+        <Waiting {...stats} />
+      )}
+      <div className="row split calendar-tools">
+        <div className="row">
+          <button
+            aria-label="Previous"
+            className="icon"
+            onClick={() => change(day.minus({ days: week ? 7 : 1 }))}
+          >
+            <ChevronLeft />
+          </button>
+          <strong>
+            {week
+              ? first.toFormat('LLL d') + ' – ' + first.plus({ days: 6 }).toFormat('LLL d, yyyy')
+              : day.toFormat('ccc, LLL d yyyy')}
+          </strong>
+          <button
+            aria-label="Next"
+            className="icon"
+            onClick={() => change(day.plus({ days: week ? 7 : 1 }))}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+        <div className="row">
+          <button className="link" onClick={() => change(today(zone))}>
+            Today
+          </button>
+          <button className="secondary" aria-pressed={!week} onClick={() => change(day, false)}>
+            Day
+          </button>
+          <button className="secondary" aria-pressed={week} onClick={() => change(day, true)}>
+            Week
+          </button>
+        </div>
+      </div>
+      {!list.data ? (
+        <Waiting {...list} />
+      ) : (
+        <>
+          {week ? (
+            <div className="week">
+              {Array.from({ length: 7 }, (_, i) => {
+                const d = first.plus({ days: i });
+                return (
+                  <div key={i}>
+                    <button onClick={() => change(d, false)}>{d.toFormat('ccc d')}</button>
+                    {list
+                      .data!.items.filter(
+                        (v) => format(v.startTime, zone, 'yyyy-MM-dd') === d.toISODate(),
+                      )
+                      .map((v) => (
+                        <button
+                          className={'block ' + v.status}
+                          key={v.id}
+                          onClick={() => change(d, false)}
+                        >
+                          {format(v.startTime, zone, 'h:mm a')}
+                          <strong>{v.user?.name}</strong>
+                          {v.bookedName}
+                          <small>{v.status.toLowerCase()}</small>
+                        </button>
+                      ))}
                   </div>
-                  <div className="text-sm text-slate-500">
-                    {new Date(a.startTime).toLocaleString(undefined, {
-                      weekday: 'short',
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                      timeZone: 'UTC',
-                    })}
-                  </div>
-                </div>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize shrink-0">
-                  {a.status.toLowerCase()}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
+                );
+              })}
+            </div>
+          ) : (
+            list.data.items.map((v) => (
+              <VisitCard
+                key={v.id}
+                visit={v}
+                owner
+                reload={() => {
+                  stats.reload();
+                  list.reload();
+                }}
+              />
+            ))
+          )}
+          {!list.data.total && <p className="empty">No appointments scheduled.</p>}
+          <Pager page={page} set={setPage} more={list.data.total > page * list.data.take} />
+        </>
+      )}
+    </>
   );
 }
